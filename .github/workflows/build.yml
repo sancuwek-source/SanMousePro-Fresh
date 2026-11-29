@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          ZIP="SanMousePro-FIXED-SOURCE-WORKFLOW-v2.zip"
+          ZIP="SanMousePro-FIXED-SOURCE-WORKFLOW-v3.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "ERROR: ZIP sumber tidak ditemukan: $ZIP"
