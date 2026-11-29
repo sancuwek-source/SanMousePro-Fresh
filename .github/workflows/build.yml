@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - utama
+    paths:
+      - 'SanMousePro-FIXED-SOURCE-v4(3).zip'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
@@ -12,46 +15,29 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build APK SanMousePro
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Periksa ZIP source
+      - name: Verify and extract ZIP source
         shell: bash
         run: |
           set -euo pipefail
-
           ZIP_FILE="SanMousePro-FIXED-SOURCE-v4(3).zip"
 
-          echo "Memeriksa source: $ZIP_FILE"
-
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: ZIP tidak ditemukan!"
-            echo "Daftar file ZIP di root:"
-            find . -maxdepth 1 -type f -name '*.zip' -print
+          test -f "$ZIP_FILE" || {
+            echo "ERROR: ZIP tidak ditemukan: $ZIP_FILE"
             exit 1
-          fi
+          }
 
           unzip -t "$ZIP_FILE"
-
           mkdir -p "$RUNNER_TEMP/sanmousepro-source"
           unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/sanmousepro-source"
 
-          SOURCE="$RUNNER_TEMP/sanmousepro-source"
-
-          if [ ! -f "$SOURCE/settings.gradle.kts" ] || [ ! -f "$SOURCE/app/build.gradle.kts" ]; then
-            echo "ERROR: Struktur source SanMousePro tidak sesuai."
-            echo "Isi folder hasil ekstraksi:"
-            find "$SOURCE" -maxdepth 3 -type f | head -100
-            exit 1
-          fi
-
-          echo "SOURCE_DIR=$SOURCE" >> "$GITHUB_ENV"
-          echo "Source SanMousePro berhasil diverifikasi."
+          test -f "$RUNNER_TEMP/sanmousepro-source/settings.gradle.kts"
+          test -f "$RUNNER_TEMP/sanmousepro-source/app/build.gradle.kts"
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -61,29 +47,21 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
-      - name: Install Android SDK
-        shell: bash
+      - name: Install required Android SDK components
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build SanMousePro APK
+      - name: Build APK from ZIP v4 only
         working-directory: ${{ runner.temp }}/sanmousepro-source
-        run: |
-          gradle :app:assembleDebug --no-daemon --console=plain
-
-      - name: Periksa hasil APK
-        shell: bash
-        run: |
-          APK="$RUNNER_TEMP/sanmousepro-source/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          ls -lh "$APK"
+        run: gradle :app:assembleDebug --no-daemon --console=plain
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -91,4 +69,3 @@ jobs:
           name: SanMousePro-FIXED-SOURCE-v4-Debug-APK
           path: ${{ runner.temp }}/sanmousepro-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 7
