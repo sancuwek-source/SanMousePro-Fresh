@@ -1,3 +1,4 @@
+
 name: Build SanMousePro dari ZIP v4
 
 on:
@@ -5,7 +6,7 @@ on:
     branches:
       - utama
     paths:
-      - 'SanMousePro-FIXED-SOURCE-v4.zip'
+      - 'SanMousePro-FIXED-SOURCE-v4(3).zip'
       - '.github/workflows/build.yml'
   workflow_dispatch:
 
@@ -16,20 +17,28 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository (ambil ZIP saja sebagai source)
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Verify ZIP source
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="SanMousePro-FIXED-SOURCE-v4.zip"
-          test -f "$ZIP_FILE" || { echo "ERROR: $ZIP_FILE tidak ditemukan di root repository"; exit 1; }
+          ZIP_FILE="SanMousePro-FIXED-SOURCE-v4(3).zip"
+
+          test -f "$ZIP_FILE" || {
+            echo "ERROR: $ZIP_FILE tidak ditemukan di root repository"
+            exit 1
+          }
+
           unzip -t "$ZIP_FILE"
+
           mkdir -p "$RUNNER_TEMP/sanmousepro-source"
           unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/sanmousepro-source"
+
           test -f "$RUNNER_TEMP/sanmousepro-source/settings.gradle.kts"
           test -f "$RUNNER_TEMP/sanmousepro-source/app/build.gradle.kts"
+
           echo "SOURCE_DIR=$RUNNER_TEMP/sanmousepro-source" >> "$GITHUB_ENV"
 
       - name: Setup JDK 17
