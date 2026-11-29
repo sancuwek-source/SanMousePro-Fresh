@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          ZIP="SanMousePro-FIXED-SOURCE-WORKFLOW.zip"
+          ZIP="SanMousePro-FIXED-SOURCE-WORKFLOW-v2.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "ERROR: ZIP sumber tidak ditemukan: $ZIP"
@@ -43,7 +43,7 @@ jobs:
           unzip -q "$ZIP" -d source
 
           SETTINGS=$(find source -type f -name settings.gradle.kts \
-            -not -path '*/.gradle/*' | head -n 1)
+            -not -path '*/.gradle/*' -print -quit)
 
           if [ -z "$SETTINGS" ]; then
             echo "ERROR: settings.gradle.kts tidak ditemukan dalam ZIP"
@@ -61,7 +61,9 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build SanMousePro APK
+        shell: bash
         run: |
+          set -euo pipefail
           cd "$PROJECT_DIR"
           gradle :app:assembleDebug --no-daemon --stacktrace
 
