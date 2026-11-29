@@ -1,54 +1,68 @@
-name: Build APK
+
+name: Build SanMousePro APK
+
 on:
   push:
+    branches: [utama]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.7
-
-      - name: Cari project (otomatis, termasuk dari ZIP)
+      - name: Extract SanMousePro source ZIP
         run: |
-          find_project() {
-            for S in $(find "$1" -name settings.gradle.kts 2>/dev/null); do
-              d=$(dirname "$S")
-              if [ -d "$d/app/src/main/aidl" ]; then echo "$d"; return 0; fi
-            done
-            return 1
-          }
-          P=$(find_project . || true)
-          if [ -z "$P" ]; then
-            mkdir -p extracted
-            find . -name "*.zip" -not -path "./extracted/*" -not -path "./.git/*" | while read -r z; do
-              unzip -o -q "$z" -d extracted || true
-            done
-            P=$(find_project extracted || true)
-          fi
-          if [ -z "$P" ]; then
-            echo "PROJECT TIDAK DITEMUKAN. Isi repo:"
-            find . -maxdepth 3 -not -path "./.git/*"
+          SOURCE_ZIP="SanMousePro-FIXED-SOURCE-WORKFLOW.zip"
+
+          if [ ! -f "$SOURCE_ZIP" ]; then
+            echo "ERROR: $SOURCE_ZIP tidak ditemukan di root repository."
             exit 1
           fi
-          echo "Project: $P"
-          echo "PROJECT_DIR=$P" >> "$GITHUB_ENV"
 
-      - name: Build debug APK
+          mkdir -p source
+          unzip -q "$SOURCE_ZIP" -d source
+
+          PROJECT_DIR="source/SanMousePro"
+
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build SanMousePro APK
         run: |
           cd "$PROJECT_DIR"
-          gradle assembleDebug --stacktrace
+          gradle :app:assembleDebug --no-daemon --stacktrace
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload SanMousePro APK
+        uses: actions/upload-artifact@v4
         with:
-          name: SanMouseDual-debug-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          name: SanMousePro-Debug-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
