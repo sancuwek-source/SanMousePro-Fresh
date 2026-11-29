@@ -1,4 +1,4 @@
-name: Build SanMousePro from FIXED SOURCE v4
+name: Build SanMousePro dari ZIP v4
 
 on:
   push:
@@ -13,63 +13,51 @@ permissions:
   contents: read
 
 jobs:
-  build-sanmousepro-v4:
+  build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository (ZIP only; ignore old project files)
+      - name: Checkout repository (ambil ZIP saja sebagai source)
         uses: actions/checkout@v4
 
-      - name: Extract and validate SanMousePro v4 ZIP
+      - name: Verify ZIP source
         shell: bash
         run: |
-          ZIP_FILE="$GITHUB_WORKSPACE/SanMousePro-FIXED-SOURCE-v4.zip"
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "::error::ZIP SanMousePro-FIXED-SOURCE-v4.zip tidak ditemukan di root repository."
-            exit 1
-          fi
+          set -euo pipefail
+          ZIP_FILE="SanMousePro-FIXED-SOURCE-v4.zip"
+          test -f "$ZIP_FILE" || { echo "ERROR: $ZIP_FILE tidak ditemukan di root repository"; exit 1; }
+          unzip -t "$ZIP_FILE"
+          mkdir -p "$RUNNER_TEMP/sanmousepro-source"
+          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/sanmousepro-source"
+          test -f "$RUNNER_TEMP/sanmousepro-source/settings.gradle.kts"
+          test -f "$RUNNER_TEMP/sanmousepro-source/app/build.gradle.kts"
+          echo "SOURCE_DIR=$RUNNER_TEMP/sanmousepro-source" >> "$GITHUB_ENV"
 
-          SRC="$RUNNER_TEMP/SanMousePro-FIXED-SOURCE-v4"
-          mkdir -p "$SRC"
-          unzip -q "$ZIP_FILE" -d "$SRC"
-
-          test -f "$SRC/settings.gradle.kts" || { echo "::error::settings.gradle.kts tidak ada di ZIP"; exit 1; }
-          test -f "$SRC/build.gradle.kts" || { echo "::error::build.gradle.kts tidak ada di ZIP"; exit 1; }
-          test -f "$SRC/app/build.gradle.kts" || { echo "::error::app/build.gradle.kts tidak ada di ZIP"; exit 1; }
-
-          grep -q 'rootProject.name = "SanMousePro"' "$SRC/settings.gradle.kts" || { echo "::error::Nama proyek dalam ZIP bukan SanMousePro"; exit 1; }
-          grep -q 'applicationId = "com.sanmouse.pro"' "$SRC/app/build.gradle.kts" || { echo "::error::Application ID dalam ZIP tidak cocok"; exit 1; }
-
-          echo "SANMOUSE_SOURCE_DIR=$SRC" >> "$GITHUB_ENV"
-          echo "ZIP v4 valid. Build akan dilakukan dari folder hasil ekstraksi ZIP, bukan file proyek lama di repository."
-
-      - name: Set up JDK 17
+      - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK 34 components
+      - name: Install Android SDK components
         run: |
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Set up Gradle 8.7
+      - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build debug APK from ZIP v4 only
-        shell: bash
-        run: |
-          cd "$SANMOUSE_SOURCE_DIR"
-          gradle :app:assembleDebug --no-daemon --console=plain
+      - name: Build APK from ZIP v4 only
+        working-directory: ${{ runner.temp }}/sanmousepro-source
+        run: gradle :app:assembleDebug --no-daemon --console=plain
 
-      - name: Upload SanMousePro v4 APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SanMousePro-FIXED-SOURCE-v4-Debug-APK
-          path: ${{ runner.temp }}/SanMousePro-FIXED-SOURCE-v4/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/sanmousepro-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
