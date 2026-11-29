@@ -27,24 +27,36 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Verify SanMousePro project
+      - name: Find SanMousePro project
         run: |
-          test -f settings.gradle.kts || {
-            echo "ERROR: settings.gradle.kts tidak ditemukan di root repository"
-            exit 1
-          }
-          test -f app/build.gradle.kts || {
-            echo "ERROR: app/build.gradle.kts tidak ditemukan"
-            exit 1
-          }
-          echo "Project SanMousePro ditemukan."
+          PROJECT=""
+          while IFS= read -r -d '' file; do
+            DIR="${file%/settings.gradle.kts}"
+            if [ -f "$DIR/app/build.gradle.kts" ] && [ -d "$DIR/app/src/main/java/com/sanmouse/pro" ]; then
+              PROJECT="$DIR"
+              break
+            fi
+          done < <(find . -type f -name settings.gradle.kts \
+            -not -path './.git/*' \
+            -not -path '*/.gradle/*' -print0)
 
-      - name: Build SanMousePro
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+          if [ -z "$PROJECT" ]; then
+            echo "PROJECT SANMOUSEPRO TIDAK DITEMUKAN"
+            find . -maxdepth 5 -type f \( -name settings.gradle.kts -o -name build.gradle.kts \)
+            exit 1
+          fi
+
+          echo "Project ditemukan: $PROJECT"
+          echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SanMousePro-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
